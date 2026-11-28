@@ -31,6 +31,8 @@ func (e *Executor) Exec(cmd Cmd) error {
 		return e.exec_type(cmd)
 	case cmd.Is(PwdCmd):
 		return e.pwd()
+	case cmd.Is(CdCmd):
+		return e.cd(cmd.Args)
 	case cmd.IsExternal():
 		return e.exec(cmd)
 	}
@@ -68,6 +70,22 @@ func (e *Executor) pwd() error {
 	}
 
 	return e.printf("%s\n", dir)
+}
+
+func (e *Executor) cd(dir string) error {
+	info, err := os.Stat(dir)
+	if os.IsNotExist(err) {
+		return e.printf("cd: %s: No such file or directory\n", dir)
+	}
+	if err != nil || info.IsDir() == false {
+		return e.printf("cd: %s\n", err)
+	}
+
+	err = os.Chdir(dir)
+	if err != nil {
+		return e.printf("cd: %s\n", err)
+	}
+	return nil
 }
 
 func (e *Executor) exec(cmd Cmd) error {

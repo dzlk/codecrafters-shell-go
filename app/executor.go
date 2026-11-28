@@ -73,6 +73,10 @@ func (e *Executor) pwd() error {
 }
 
 func (e *Executor) cd(dir string) error {
+	if dir == "~" {
+		dir = os.Getenv("HOME")
+	}
+
 	info, err := os.Stat(dir)
 	if os.IsNotExist(err) {
 		return e.printf("cd: %s: No such file or directory\n", dir)

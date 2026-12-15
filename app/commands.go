@@ -13,6 +13,7 @@ const (
 	TypeCmd string = "type"
 	EchoCmd string = "echo"
 	PwdCmd  string = "pwd"
+	CdCmd   string = "cd"
 
 	UnknownCmd string = "unknown"
 )
@@ -73,6 +74,8 @@ func (p *CmdParser) Parse(s string) Cmd {
 		return Cmd{Name: TypeCmd, Args: args, SubCmd: &cmd}
 	case PwdCmd:
 		return Cmd{Name: PwdCmd}
+	case CdCmd:
+		return Cmd{Name: CdCmd, Args: args}
 	}
 
 	// check if cmd is external program

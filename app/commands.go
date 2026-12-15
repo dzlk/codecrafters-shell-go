@@ -20,7 +20,7 @@ const (
 
 type Cmd struct {
 	Name string
-	Args string
+	Args Args
 
 	Path   string
 	SubCmd *Cmd
@@ -62,7 +62,8 @@ func NewCmdParser(pathList string) *CmdParser {
 
 func (p *CmdParser) Parse(s string) Cmd {
 	s = strings.Trim(s, " ")
-	name, args, _ := strings.Cut(s, " ")
+	name, unparsedArgs, _ := strings.Cut(s, " ")
+	args := newArgs(unparsedArgs)
 
 	switch name {
 	case ExitCmd:
@@ -70,7 +71,7 @@ func (p *CmdParser) Parse(s string) Cmd {
 	case EchoCmd:
 		return Cmd{Name: EchoCmd, Args: args}
 	case TypeCmd:
-		cmd := p.Parse(args)
+		cmd := p.Parse(args.Raw())
 		return Cmd{Name: TypeCmd, Args: args, SubCmd: &cmd}
 	case PwdCmd:
 		return Cmd{Name: PwdCmd}
@@ -92,5 +93,79 @@ func (p *CmdParser) Parse(s string) Cmd {
 		return Cmd{Name: name, Args: args, Path: cmdPath}
 	}
 
-	return Cmd{Name: UnknownCmd, Args: name}
+	return Cmd{Name: UnknownCmd, Args: newArgs(name)}
+}
+
+type Args struct {
+	unparsed string
+	items    []string
+}
+
+func newArgs(input string) Args {
+	args := Args{unparsed: input, items: []string{}}
+
+	opened := false
+	collected := strings.Builder{}
+	flush := func(b strings.Builder, d bool) {
+		if b.Len() == 0 {
+			return
+		}
+
+		if d {
+			args.items = append(args.items, b.String())
+			return
+		}
+
+		str := b.String()
+		fi := -1
+		for i, c := range str {
+			if c == ' ' {
+				if fi != -1 {
+					args.items = append(args.items, str[fi:i])
+					fi = -1
+				}
+
+				if i == 0 || str[i-1] != ' ' {
+					args.items = append(args.items, " ")
+				}
+
+				continue
+			}
+
+			if fi == -1 {
+				fi = i
+			}
+		}
+
+		if fi != -1 {
+			args.items = append(args.items, str[fi:])
+		}
+	}
+
+	for _, c := range args.unparsed {
+		if c == '\'' {
+			flush(collected, opened)
+			opened = !opened
+			collected.Reset()
+			continue
+		}
+
+		collected.WriteRune(c)
+	}
+
+	flush(collected, opened)
+
+	return args
+}
+
+func (a Args) Raw() string {
+	return a.unparsed
+}
+
+func (a Args) Len() int {
+	return len(a.items)
+}
+
+func (a Args) List() []string {
+	return a.items
 }

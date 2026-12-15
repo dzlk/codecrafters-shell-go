@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"strings"
 )
 
 type Executor struct {
@@ -36,7 +35,7 @@ func (e *Executor) Exec(cmd Cmd) error {
 	case cmd.IsExternal():
 		return e.exec(cmd)
 	}
-	return e.printf("%s: command not found\n", cmd.Args)
+	return e.printf("%s: command not found\n", cmd.Args.Raw())
 }
 
 func (e *Executor) printf(format string, args ...any) error {
@@ -46,8 +45,11 @@ func (e *Executor) printf(format string, args ...any) error {
 	return err
 }
 
-func (e *Executor) echo(args string) error {
-	return e.printf("%s\n", args)
+func (e *Executor) echo(args Args) error {
+	for _, arg := range args.List() {
+		e.printf("%s", arg)
+	}
+	return e.printf("\n")
 }
 
 func (e *Executor) exec_type(typeCmd Cmd) error {
@@ -57,7 +59,7 @@ func (e *Executor) exec_type(typeCmd Cmd) error {
 	}
 
 	if cmd.IsUnknown() {
-		return e.printf("%s: not found\n", cmd.Args)
+		return e.printf("%s: not found\n", cmd.Args.Raw())
 	}
 
 	return e.printf("%s is a shell builtin\n", cmd.Name)
@@ -72,7 +74,8 @@ func (e *Executor) pwd() error {
 	return e.printf("%s\n", dir)
 }
 
-func (e *Executor) cd(dir string) error {
+func (e *Executor) cd(args Args) error {
+	dir := args.Raw()
 	if dir == "~" {
 		dir = os.Getenv("HOME")
 	}
@@ -93,7 +96,13 @@ func (e *Executor) cd(dir string) error {
 }
 
 func (e *Executor) exec(cmd Cmd) error {
-	args := strings.Fields(cmd.Args)
+	args := []string{}
+	for _, a := range cmd.Args.List() {
+		if a == " " {
+			continue
+		}
+		args = append(args, a)
+	}
 	c := exec.Command(cmd.Name, args...)
 	c.Stdout = e.out
 	c.Stderr = e.err
